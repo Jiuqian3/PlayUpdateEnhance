@@ -1,7 +1,7 @@
 id=io.github.jiuqian3.playupdateenhance
 name=Play更新增强
-version=2.4.0
-versionCode=240
+version=2.4.1
+versionCode=241
 author=Jiuqian3
 description=专一屏蔽指定应用的 Play 更新，防止商店版覆盖本地安装版
 minApiVersion=102

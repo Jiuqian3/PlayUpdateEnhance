@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
     private static final String PLAY_PKG = "com.android.vending";
     private static final int REQ_RESTORE = 42;
     private static final int REQ_EXPORT = 43;
+    private static final int REQ_EXPORT_LOG = 44;
 
     private static final String[] FILTER_NAMES =
             {"默认", "全部软件", "系统软件", "用户软件", "所有未屏蔽", "所有已屏蔽"};
@@ -1105,6 +1106,22 @@ public class MainActivity extends Activity {
             });
             return;
         }
+        if (requestCode == REQ_EXPORT_LOG) {
+            io.execute(() -> {
+                boolean ok = false;
+                try (java.io.OutputStream out =
+                        getContentResolver().openOutputStream(uri)) {
+                    if (out != null) {
+                        out.write(OpsLog.asText(this)
+                                .getBytes(StandardCharsets.UTF_8));
+                        ok = true;
+                    }
+                } catch (Throwable ignored) {}
+                final boolean done = ok;
+                main.post(() -> toast(done ? "日志已保存" : "保存失败，请换个位置重试"));
+            });
+            return;
+        }
         if (requestCode != REQ_RESTORE) return;
         io.execute(() -> {
             String content = "";
@@ -1182,7 +1199,9 @@ public class MainActivity extends Activity {
         scroll.addView(body);
         body.addView(backButton());
         body.addView(text("操作日志", 26, TEXT, true));
-        TextView sub = text("记录每次修改的时间与内容", 13, SUBTEXT, false);
+        TextView sub = text("记录每次修改的时间与内容，只保存在应用内部，"
+                + "最多保留最近 " + OpsLog.MAX_LINES + " 条，卸载应用即删除",
+                13, SUBTEXT, false);
         sub.setPadding(0, dp(6), 0, dp(16));
         body.addView(sub);
         LinearLayout logCard = card();
@@ -1201,7 +1220,44 @@ public class MainActivity extends Activity {
         }
         logCard.addView(logTexts);
         body.addView(logCard);
+        LinearLayout logActions = card();
+        logActions.addView(actionRow("保存日志",
+                "主动保存一份到你选择的位置，不保存则不会产生日志文件",
+                v -> confirmExplain("保存日志",
+                        "通过系统保存弹窗选择位置，确认后才写入一份日志副本。",
+                        this::saveLog)));
+        logActions.addView(divider());
+        logActions.addView(actionRow("清空日志",
+                "删除应用内部保存的全部操作记录",
+                v -> confirmExplain("清空日志",
+                        "应用内部的操作记录将被全部删除，此操作不可恢复。",
+                        () -> {
+                            OpsLog.clear(this);
+                            toast("日志已清空");
+                            openLogPage();
+                        })));
+        body.addView(logActions);
         showOverlay(scroll);
+    }
+
+    /** Save a copy of the log only when the user asks, via the
+     *  system save dialog; nothing is written before that. */
+    private void saveLog() {
+        if (OpsLog.readAll(this).isEmpty()) {
+            toast("暂无日志可保存");
+            return;
+        }
+        String name = "操作日志-" + new SimpleDateFormat(
+                "yyyyMMdd-HHmm", Locale.CHINA).format(new Date()) + ".txt";
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.setType("text/plain");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        try {
+            startActivityForResult(intent, REQ_EXPORT_LOG);
+        } catch (Throwable t) {
+            toast("无法打开保存位置选择器");
+        }
     }
 
     private void log(String action) {
