@@ -26,10 +26,10 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(keystoreFile)
-                storePassword = keystorePassword
-                keyAlias = keyAliasName
-                keyPassword = keyPasswordValue
+                storeFile = file(keystoreFile!!)
+                storePassword = keystorePassword!!
+                keyAlias = keyAliasName!!
+                keyPassword = keyPasswordValue!!
             }
         }
     }
