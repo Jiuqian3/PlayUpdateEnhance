@@ -55,10 +55,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set +e
-          gradle :app:assembleRelease --stacktrace 2>&1 | tee build.log
+          gradle :app:assembleRelease 2>&1 | tee build.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
-            tail -n 80 build.log | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "FAILURE|What went wrong|Caused by|error:|Execution failed|FAILED|Could not|Unresolved|SDK location|No matching|requires|not found|Unsupported" build.log | head -n 10 | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$code"
 
